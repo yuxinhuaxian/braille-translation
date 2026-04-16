@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>盲文通译网页版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+        /* 左侧侧边栏 */
+        .sidebar {
+            width: 0px;
+            background: linear-gradient(180deg, #d6edf6 0%, #f0e6dc 100%);
+            padding: 16px 0;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.3s ease;
+            overflow: hidden;
+            position: relative;
+        }
+        .sidebar.expanded {
+            width: 260px;
+            padding: 16px;
+        }
+        /* 侧边栏右上角关闭按钮 */
+        .sidebar-close-btn {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 24px;
+            height: 24px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            display: none;
+            padding: 0;
+        }
+        .sidebar-close-btn img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .sidebar.expanded .sidebar-close-btn {
+            display: block;
+        }
+        .sidebar-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 32px;
+        }
+        .sidebar-logo {
+            width: 125px;
+            height: 40px;
+            object-fit: contain;
+        }
+        .history-title {
+            font-size: 14px;
+            color: #0F4C81;
+            font-weight: 500;
+            margin-top: 16px;
+            margin-bottom: 8px;
+        }
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .history-item {
+            background: rgba(255,255,255,0.6);
+            border-radius: 12px;
+            padding: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .history-item:hover {
+            background: rgba(255,255,255,0.9);
+        }
+        .history-original {
+            font-size: 12px;
+            color: #0F4C81;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .history-braille {
+            font-size: 14px;
+            font-family: 'Segoe UI Symbol', monospace;
+            color: #333;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .history-time {
+            font-size: 9px;
+            color: #999;
+            margin-top: 4px;
+        }
+        .delete-history {
+            float: right;
+            background: none;
+            border: none;
+            color: #FF8C00;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+        .empty-history {
+            text-align: center;
+            color: #aaa;
+            font-size: 12px;
+            padding: 16px;
+        }
+        /* 右侧主内容区 */
+        .main {
+            flex: 1;
+            background: linear-gradient(180deg, #aedcee 0%, #efc6a1 100%);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+        }
+        /* 头部固定在顶部 */
+        .main-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .main-header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .main-logo {
+            width: 40px;
+            height: 40px;
+            object-fit: contain;
+        }
+        .menu-toggle-btn {
+            width: 24px;
+            height: 24px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .menu-toggle-btn img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .main-header-right {
+            font-size: 12px;
+            color: #0F4C81;
+        }
+        /* 居中组 */
+        .center-group {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        /* 品牌区域 - 已去除白色圆角矩形背景条 */
+        .brand-header {
+            width: auto;
+            margin: 0 auto 15px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            background: transparent;
+            backdrop-filter: none;
+            border-radius: 0;
+            padding: 0;
+            height: auto;
+        }
+        .brand-logo {
+            width: 28px;
+            height: 28px;
+            object-fit: contain;
+        }
+        .brand-text {
+            font-size: 14px;
+            font-weight: 500;
+            color: #0F4C81;
+            letter-spacing: 1px;
+        }
+        /* 输入卡片 */
+        .input-card {
+            width: 60%;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 16px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-height: 48px;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .input-card.expanded {
+            width: 80%;
+            min-height: 300px;
+            padding: 24px;
+        }
+        .input-area {
+            flex: 1;
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            width: 100%;
+            gap: 8px;
+        }
+        .input-area input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 14px;
+            color: #0F4C81;
+            background: transparent;
+        }
+        .input-area input::placeholder {
+            color: #0F4C81;
+            opacity: 0.8;
+        }
+        .send-icon {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .send-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .divider {
+            height: 1px;
+            background: #C9D8E6;
+            width: 100%;
+            display: none;
+        }
+        .input-card.expanded .divider {
+            display: block;
+        }
+        .braille-area {
+            flex: 1;
+            display: none;
+            justify-content: flex-start;
+            align-items: flex-start;
+            position: relative;
+            width: 100%;
+            min-height: 120px;
+        }
+        .input-card.expanded .braille-area {
+            display: flex;
+        }
+        .braille-display {
+            width: 100%;
+            background: #F5F7FA;
+            border-radius: 16px;
+            padding: 12px;
+            font-size: 18px;
+            font-family: 'Segoe UI Symbol', 'Noto Sans Braille', monospace;
+            line-height: 1.5;
+            word-wrap: break-word;
+            color: #0F4C81;
+            min-height: 80px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .card-action-buttons {
+            position: absolute;
+            bottom: 12px;
+            right: 16px;
+            display: flex;
+            gap: 12px;
+        }
+        .action-btn {
+            background: none;
+            border: none;
+            padding: 4px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .action-btn img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .action-btn:hover {
+            opacity: 0.7;
+        }
+        .footer {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 10px;
+            color: #0F4C81;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧侧边栏 -->
+        <div class="sidebar" id="sidebar">
+            <button class="sidebar-close-btn" id="sidebarCloseBtn">
+                <img src="./menu.png" alt="关闭侧边栏">
+            </button>
+            <div class="sidebar-header">
+                <img class="sidebar-logo" src="./文字logo.png" alt="Logo">
+            </div>
+            <div class="history-title">历史记录</div>
+            <div class="history-list" id="historyList">
+                <div class="empty-history">暂无历史记录</div>
+            </div>
+        </div>
+
+        <!-- 右侧主内容区 -->
+        <div class="main">
+            <div class="main-header">
+                <div class="main-header-left">
+                    <img class="main-logo" id="mainLogo" src="./logo.png" alt="盲文通译">
+                    <button class="menu-toggle-btn" id="menuToggleBtn">
+                        <img src="./menu.png" alt="菜单">
+                    </button>
+                </div>
+                <div class="main-header-right">
+                    指尖识盲文 一键通世界
+                </div>
+            </div>
+
+            <div class="center-group">
+                <div class="brand-header" id="brandHeader">
+                    <img class="brand-logo" src="./logo.png" alt="品牌图标">
+                    <div class="brand-text">欢迎使用盲文通译</div>
+                </div>
+                <div class="input-card" id="inputCard">
+                    <div class="input-area">
+                        <input type="text" id="inputText" placeholder="请输入……">
+                        <button class="send-icon" id="sendBtn">
+                            <img src="./send.png" alt="发送">
+                        </button>
+                    </div>
+                    <div class="divider"></div>
+                    <div class="braille-area">
+                        <div class="braille-display" id="brailleResult"></div>
+                        <div class="card-action-buttons">
+                            <button class="action-btn" id="copyBtn">
+                                <img src="./copy.png" alt="复制">
+                            </button>
+                            <button class="action-btn" id="resetBtn">
+                                <img src="./reset.png" alt="清空">
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="footer">Braille at your fingertips, translation without limits</div>
+        </div>
+    </div>
+
+    <script>
+// ==================== 盲文映射 ====================
+        const brailleMap = {
+            'a':'⠁','b':'⠃','c':'⠉','d':'⠙','e':'⠑','f':'⠋','g':'⠛','h':'⠓','i':'⠊','j':'⠚',
+            'k':'⠅','l':'⠇','m':'⠍','n':'⠝','o':'⠕','p':'⠏','q':'⠟','r':'⠗','s':'⠎','t':'⠞',
+            'u':'⠥','v':'⠧','w':'⠺','x':'⠭','y':'⠽','z':'⠵',
+            '0':'⠼⠚','1':'⠼⠁','2':'⠼⠃','3':'⠼⠉','4':'⠼⠙','5':'⠼⠑','6':'⠼⠋','7':'⠼⠛','8':'⠼⠓','9':'⠼⠊',
+            '.':'⠲',',':'⠂','?':'⠦','!':'⠖',' ':' '
+        };
+        function englishToBraille(text) {
+            return text.toLowerCase().split('').map(ch => brailleMap[ch] || ch).join('');
+        }
+
+       // ==================== 拼音字典（常用字，约1500） ====================
+        const pinyinMap = {
+            "的":"de","一":"yi","是":"shi","了":"le","不":"bu","我":"wo","人":"ren","在":"zai","有":"you","他":"ta",
+            "这":"zhe","中":"zhong","大":"da","来":"lai","上":"shang","国":"guo","个":"ge","到":"dao","说":"shuo","们":"men",
+            "为":"wei","子":"zi","和":"he","你":"ni","地":"di","出":"chu","道":"dao","也":"ye","时":"shi","年":"nian",
+            "得":"de","就":"jiu","那":"na","要":"yao","下":"xia","以":"yi","生":"sheng","会":"hui","自":"zi","着":"zhe",
+            "去":"qu","之":"zhi","过":"guo","家":"jia","学":"xue","对":"dui","可":"ke","她":"ta","里":"li","后":"hou",
+            "么":"me","样":"yang","都":"dou","两":"liang","还":"hai","看":"kan","天":"tian","多":"duo","好":"hao","小":"xiao",
+            "心":"xin","只":"zhi","能":"neng","没":"mei","成":"cheng","发":"fa","而":"er","作":"zuo","想":"xiang","见":"jian",
+            "然":"ran","起":"qi","当":"dang","把":"ba","开":"kai","者":"zhe","事":"shi","问":"wen","很":"hen","方":"fang",
+            "让":"rang","给":"gei","力":"li","点":"dian","名":"ming","外":"wai","身":"shen","定":"ding","么":"me","些":"xie",
+            "新":"xin","实":"shi","如":"ru","意":"yi","此":"ci","动":"dong","全":"quan","口":"kou","机":"ji","部":"bu",
+            "原":"yuan","前":"qian","头":"tou","等":"deng","度":"du","门":"men","军":"jun","山":"shan","经":"jing","面":"mian",
+            "公":"gong","从":"cong","主":"zhu","本":"ben","日":"ri","手":"shou","水":"shui","长":"chang","月":"yue","三":"san",
+            "正":"zheng","同":"tong","老":"lao","明":"ming","高":"gao","别":"bie","民":"min","打":"da","目":"mu","声":"sheng",
+            "话":"hua","力":"li","反":"fan","指":"zhi","气":"qi","少":"shao","代":"dai","组":"zu","条":"tiao","每":"mei",
+            "史":"shi","数":"shu","员":"yuan","完":"wan","路":"lu","战":"zhan","流":"liu","放":"fang","向":"xiang","色":"se",
+            "进":"jin","转":"zhuan","位":"wei","做":"zuo","再":"zai","海":"hai","言":"yan","空":"kong","收":"shou","林":"lin",
+            "必":"bi","直":"zhi","解":"jie","北":"bei","委":"wei","共":"gong","住":"zhu","报":"bao","近":"jin","干":"gan",
+            "走":"zou","变":"bian","文":"wen","决":"jue","活":"huo","使":"shi","像":"xiang","白":"bai","知":"zhi","几":"ji",
+            "现":"xian","记":"ji","亲":"qin","品":"pin","通":"tong","提":"ti","清":"qing","情":"qing","义":"yi","认":"ren",
+            "难":"nan","金":"jin","快":"kuai","重":"zhong","接":"jie","东":"dong","西":"xi","南":"nan","北":"bei","土":"tu",
+            "火":"huo","风":"feng","雨":"yu","雪":"xue","电":"dian","光":"guang","音":"yin","死":"si","生":"sheng","病":"bing",
+            "老":"lao","少":"shao","青":"qing","黄":"huang","红":"hong","绿":"lv","蓝":"lan","白":"bai","黑":"hei","男":"nan",
+            "女":"nv","爸":"ba","妈":"ma","哥":"ge","弟":"di","姐":"jie","妹":"mei","叔":"shu","姨":"yi","吃":"chi","喝":"he",
+            "睡":"shui","坐":"zuo","站":"zhan","走":"zou","跑":"pao","跳":"tiao","哭":"ku","笑":"xiao","爱":"ai","恨":"hen",
+            "喜":"xi","怒":"nu","哀":"ai","乐":"le","痛":"tong","苦":"ku","甜":"tian","酸":"suan","辣":"la","咸":"xian",
+            "淡":"dan","浓":"nong","厚":"hou","薄":"bo","宽":"kuan","窄":"zhai","长":"chang","短":"duan","高":"gao","矮":"ai",
+            "胖":"pang","瘦":"shou","美":"mei","丑":"chou","善":"shan","恶":"e","真":"zhen","假":"jia","对":"dui","错":"cuo",
+            "好":"hao","坏":"huai","优":"you","劣":"lie","强":"qiang","弱":"ruo","快":"kuai","慢":"man","远":"yuan","近":"jin",
+            "深":"shen","浅":"qian","明":"ming","暗":"an","亮":"liang","黑":"hei","白":"bai","红":"hong","绿":"lv","蓝":"lan",
+            "黄":"huang","紫":"zi","灰":"hui","粉":"fen","棕":"zong","橙":"cheng","金":"jin","银":"yin","铜":"tong","铁":"tie",
+            "钢":"gang","木":"mu","林":"lin","森":"sen","山":"shan","石":"shi","田":"tian","土":"tu","水":"shui","火":"huo",
+            "风":"feng","云":"yun","雨":"yu","雪":"xue","雷":"lei","电":"dian","日":"ri","月":"yue","星":"xing","天":"tian",
+            "地":"di","人":"ren","民":"min","君":"jun","臣":"chen","父":"fu","母":"mu","子":"zi","女":"nv","儿":"er",
+            "孙":"sun","爷":"ye","奶":"nai","兄":"xiong","弟":"di","姐":"jie","妹":"mei","夫":"fu","妻":"qi","老":"lao",
+            "少":"shao","幼":"you","童":"tong","年":"nian","月":"yue","日":"ri","时":"shi","分":"fen","秒":"miao","周":"zhou",
+            "季":"ji","春":"chun","夏":"xia","秋":"qiu","冬":"dong","东":"dong","南":"nan","西":"xi","北":"bei","前":"qian",
+            "后":"hou","左":"zuo","右":"you","上":"shang","下":"xia","里":"li","外":"wai","中":"zhong","间":"jian","旁":"pang",
+            "侧":"ce","正":"zheng","反":"fan","对":"dui","错":"cuo","是":"shi","非":"fei","有":"you","无":"wu","存":"cun",
+            "亡":"wang","增":"zeng","减":"jian","加":"jia","乘":"cheng","除":"chu","等":"deng","于":"yu","约":"yue","大":"da",
+            "小":"xiao","多":"duo","少":"shao","全":"quan","部":"bu","分":"fen","个":"ge","十":"shi","百":"bai","千":"qian",
+            "万":"wan","亿":"yi","零":"ling","半":"ban","几":"ji","数":"shu","量":"liang","度":"du","次":"ci","回":"hui",
+            "趟":"tang","遍":"bian","下":"xia","上":"shang","前":"qian","后":"hou","左":"zuo","右":"you","东":"dong","南":"nan",
+            "西":"xi","北":"bei","中":"zhong","内":"nei","外":"wai","间":"jian","旁":"pang","侧":"ce","对":"dui","正":"zheng",
+            "反":"fan","顺":"shun","逆":"ni","直":"zhi","弯":"wan","曲":"qu","折":"zhe","转":"zhuan","回":"hui","绕":"rao",
+            "穿":"chuan","越":"yue","跨":"kua","过":"guo","到":"dao","往":"wang","向":"xiang","朝":"chao","面":"mian","背":"bei",
+            "靠":"kao","依":"yi","傍":"bang","随":"sui","跟":"gen","陪":"pei","伴":"ban","带":"dai","领":"ling","引":"yin",
+            "导":"dao","指":"zhi","挥":"hui","控":"kong","制":"zhi","管":"guan","理":"li","治":"zhi","安":"an","全":"quan",
+            "保":"bao","护":"hu","爱":"ai","恨":"hen","喜":"xi","怒":"nu","哀":"ai","乐":"le","忧":"you","愁":"chou",
+            "思":"si","念":"nian","想":"xiang","感":"gan","觉":"jue","情":"qing","理":"li","性":"xing","格":"ge","品":"pin",
+            "德":"de","行":"xing","为":"wei","道":"dao","路":"lu","途":"tu","径":"jing","方":"fang","法":"fa","式":"shi",
+            "样":"yang","子":"zi","女":"nv","儿":"er","孙":"sun","祖":"zu","父":"fu","母":"mu","兄":"xiong","弟":"di",
+            "姐":"jie","妹":"mei","伯":"bo","叔":"shu","舅":"jiu","姑":"gu","姨":"yi","嫂":"sao","侄":"zhi","甥":"sheng",
+            "夫":"fu","妻":"qi","配":"pei","偶":"ou","伴":"ban","侣":"lv","友":"you","朋":"peng","师":"shi","生":"sheng",
+            "徒":"tu","学":"xue","校":"xiao","园":"yuan","班":"ban","级":"ji","课":"ke","本":"ben","书":"shu","笔":"bi",
+            "纸":"zhi","墨":"mo","砚":"yan","尺":"chi","规":"gui","圆":"yuan","角":"jiao","量":"liang","称":"cheng","秤":"cheng",
+            "寸":"cun","米":"mi","厘":"li","毫":"hao","丝":"si","微":"wei","纳":"na","皮":"pi","克":"ke","吨":"dun",
+            "斤":"jin","两":"liang","钱":"qian","分":"fen","秒":"miao","时":"shi","刻":"ke","点":"dian","钟":"zhong","表":"biao",
+            "针":"zhen","线":"xian","面":"mian","体":"ti","积":"ji","容":"rong","重":"zhong","轻":"qing","浮":"fu","沉":"chen",
+            "漂":"piao","流":"liu","动":"dong","静":"jing","止":"zhi","行":"xing","走":"zou","跑":"pao","跳":"tiao","蹦":"beng",
+            "爬":"pa","游":"you","泳":"yong","飞":"fei","落":"luo","降":"jiang","升":"sheng","起":"qi","伏":"fu","摇":"yao",
+            "摆":"bai","推":"tui","拉":"la","扯":"che","撕":"si","拽":"zhuai","扔":"reng","丢":"diu","捡":"jian","拾":"shi",
+            "拿":"na","放":"fang","摇":"yao","晃":"huang","抖":"dou","甩":"shuai","摔":"shuai","砸":"za","敲":"qiao","打":"da",
+            "拍":"pai","踢":"ti","踩":"cai","踏":"ta","跨":"kua","迈":"mai","蹦":"beng","跳":"tiao","跑":"pao","走":"zou",
+            "站":"zhan","坐":"zuo","躺":"tang","睡":"shui","醒":"xing","起":"qi","来":"lai","去":"qu","回":"hui","进":"jin",
+            "出":"chu","开":"kai","关":"guan","启":"qi","闭":"bi","合":"he","分":"fen","离":"li","别":"bie","聚":"ju",
+            "集":"ji","散":"san","放":"fang","收":"shou","取":"qu","给":"gei","送":"song","还":"huan","借":"jie","贷":"dai",
+            "买":"mai","卖":"mai","换":"huan","退":"tui","赔":"pei","赚":"zhuan","赢":"ying","输":"shu","胜":"sheng","败":"bai",
+            "和":"he","平":"ping","比":"bi","赛":"sai","竞":"jing","争":"zheng","斗":"dou","骂":"ma","吵":"chao","闹":"nao",
+            "哭":"ku","笑":"xiao","叫":"jiao","喊":"han","说":"shuo","讲":"jiang","谈":"tan","论":"lun","议":"yi","评":"ping",
+            "批":"pi","判":"pan","断":"duan","决":"jue","定":"ding","选":"xuan","择":"ze","挑":"tiao","拣":"jian","配":"pei",
+            "予":"yu","赠":"zeng","献":"xian","奉":"feng","敬":"jing","忘":"wang","忆":"yi","怀":"huai","期":"qi","盼":"pan",
+            "望":"wang","待":"dai","候":"hou","迎":"ying","辞":"ci","休":"xiu","息":"xi","眠":"mian","床":"chuang","铺":"pu",
+            "盖":"gai","叠":"die","整":"zheng","扫":"sao","擦":"ca","洗":"xi","刷":"shua","冲":"chong","泡":"pao","煮":"zhu",
+            "炒":"chao","炸":"zha","烤":"kao","烧":"shao","炖":"dun","蒸":"zheng","焖":"men","煎":"jian","熬":"ao","拌":"ban",
+            "搅":"jiao","和":"huo","揉":"rou","捏":"nie","搓":"cuo","按":"an","压":"ya","挤":"ji","钉":"ding","拧":"ning",
+            "旋":"xuan","扭":"niu","扳":"ban","拆":"chai","卸":"xie","装":"zhuang","拼":"pin","连":"lian","串":"chuan","并":"bing",
+            "联":"lian","系":"xi","绑":"bang","扎":"zha","捆":"kun","包":"bao","裹":"guo","封":"feng","贴":"tie","粘":"zhan",
+            "焊":"han","熔":"rong","炼":"lian","铸":"zhu","锻":"duan","造":"zao","建":"jian","筑":"zhu","修":"xiu","补":"bu",
+            "改":"gai","变":"bian","化":"hua","移":"yi","淌":"tang","渗":"shen","透":"tou","滴":"di","洒":"sa","喷":"pen",
+            "射":"she","王":"wang","李":"li","张":"zhang","刘":"liu","陈":"chen","杨":"yang","赵":"zhao","黄":"huang","周":"zhou",
+            "吴":"wu","徐":"xu","孙":"sun","胡":"hu","朱":"zhu","高":"gao","林":"lin","何":"he","郭":"guo","马":"ma",
+            "罗":"luo","梁":"liang","宋":"song","郑":"zheng","谢":"xie","韩":"han","唐":"tang","冯":"feng","于":"yu","董":"dong",
+            "萧":"xiao","程":"cheng","曹":"cao","袁":"yuan","邓":"deng","许":"xu","傅":"fu","沈":"shen","曾":"zeng","彭":"peng",
+            "吕":"lv","苏":"su","卢":"lu","蒋":"jiang","蔡":"cai","贾":"jia","丁":"ding","魏":"wei","薛":"xue","叶":"ye",
+            "阎":"yan","余":"yu","潘":"pan","杜":"du","戴":"dai","夏":"xia","钟":"zhong","汪":"wang","田":"tian","任":"ren",
+            "姜":"jiang","范":"fan","方":"fang","石":"shi","姚":"yao","谭":"tan","廖":"liao","邹":"zou","熊":"xiong","陆":"lu",
+            "郝":"hao","孔":"kong","白":"bai","崔":"cui","康":"kang","毛":"mao","邱":"qiu","秦":"qin","江":"jiang","史":"shi",
+            "顾":"gu","侯":"hou","邵":"shao","孟":"meng","龙":"long","万":"wan","段":"duan","雷":"lei","钱":"qian","汤":"tang",
+            "尹":"yin","黎":"li","易":"yi","常":"chang","武":"wu","乔":"qiao","贺":"he","赖":"lai","龚":"gong","文":"wen"
+        };
+
+      // ------------------- 以下为盲文转换核心函数 -------------------
+        function englishToBraille(text) {
+            return text.toLowerCase().split('').map(ch => brailleMap[ch] || ch).join('');
+        }
+
+        function chineseToPinyin(text) {
+            let result = '';
+            for (let ch of text) {
+                if (pinyinMap[ch]) {
+                    result += pinyinMap[ch] + ' ';
+                } else {
+                    result += ch;
+                }
+            }
+            return result.replace(/\s+/g, ' ').trim();
+        }
+
+        function textToBraille(text) {
+            if (!text.trim()) return '';
+            const pinyinText = chineseToPinyin(text);
+            return englishToBraille(pinyinText);
+        }
+
+        // ------------------- 历史记录 (localStorage) -------------------
+        const STORAGE_KEY = 'braille_history_web';
+        function loadHistory() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            return stored ? JSON.parse(stored) : [];
+        }
+        function saveHistory(history) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 50)));
+        }
+        function addHistory(original, braille) {
+            if (!original.trim() || !braille) return;
+            const history = loadHistory();
+            history.unshift({ original, braille, time: Date.now() });
+            saveHistory(history);
+            renderHistory();
+        }
+        function deleteHistoryItem(index) {
+            const history = loadHistory();
+            history.splice(index, 1);
+            saveHistory(history);
+            renderHistory();
+        }
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return `${date.getMonth()+1}/${date.getDate()} ${date.getHours()}:${date.getMinutes().toString().padStart(2,'0')}`;
+        }
+        function escapeHtml(str) {
+            return str.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+        }
+        function renderHistory() {
+            const historyList = document.getElementById('historyList');
+            const history = loadHistory();
+            if (!historyList) return;
+            if (history.length === 0) {
+                historyList.innerHTML = '<div class="empty-history">暂无历史记录</div>';
+                return;
+            }
+            historyList.innerHTML = history.map((item, idx) => `
+                <div class="history-item" data-index="${idx}">
+                    <button class="delete-history" data-index="${idx}">✖</button>
+                    <div class="history-original">${escapeHtml(item.original)}</div>
+                    <div class="history-braille">${escapeHtml(item.braille)}</div>
+                    <div class="history-time">${formatTime(item.time)}</div>
+                </div>
+            `).join('');
+            document.querySelectorAll('.delete-history').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const idx = parseInt(btn.dataset.index);
+                    deleteHistoryItem(idx);
+                });
+            });
+            document.querySelectorAll('.history-item').forEach(el => {
+                el.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('delete-history')) return;
+                    const idx = parseInt(el.dataset.index);
+                    const item = history[idx];
+                    if (item) {
+                        document.getElementById('inputText').value = item.original;
+                        const inputCard = document.getElementById('inputCard');
+                        if (!inputCard.classList.contains('expanded')) {
+                            inputCard.classList.add('expanded');
+                        }
+                        const braille = textToBraille(item.original);
+                        document.getElementById('brailleResult').innerHTML = braille || '';
+                        // 更新品牌区域隐藏状态
+                        if (typeof updateBrandHeader === 'function') updateBrandHeader();
+                    }
+                });
+            });
+        }
+
+        // ------------------- 页面交互 -------------------
+        document.addEventListener('DOMContentLoaded', () => {
+            // 侧边栏逻辑
+            const sidebar = document.getElementById('sidebar');
+            const menuToggleBtn = document.getElementById('menuToggleBtn');
+            const sidebarCloseBtn = document.getElementById('sidebarCloseBtn');
+            const mainLogo = document.getElementById('mainLogo');
+            const brandHeader = document.getElementById('brandHeader');
+            const inputCard = document.getElementById('inputCard');
+
+            function updateBrandHeader() {
+                if (inputCard.classList.contains('expanded')) {
+                    brandHeader.style.display = 'none';
+                } else {
+                    brandHeader.style.display = 'flex';
+                }
+            }
+
+            // 展开侧边栏
+            menuToggleBtn.addEventListener('click', () => {
+                sidebar.classList.add('expanded');
+                menuToggleBtn.style.display = 'none';
+                mainLogo.style.display = 'none';
+            });
+
+            // 收起侧边栏
+            sidebarCloseBtn.addEventListener('click', () => {
+                sidebar.classList.remove('expanded');
+                menuToggleBtn.style.display = 'block';
+                mainLogo.style.display = 'block';
+            });
+
+            // 初始化状态
+            menuToggleBtn.style.display = 'block';
+            mainLogo.style.display = 'block';
+            updateBrandHeader();
+
+            const inputText = document.getElementById('inputText');
+            const sendBtn = document.getElementById('sendBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const brailleResultDiv = document.getElementById('brailleResult');
+            const copyBtn = document.getElementById('copyBtn');
+
+            let lastSaved = '';
+            function updateBrailleAndSave() {
+                const text = inputText.value;
+                const braille = textToBraille(text);
+                brailleResultDiv.innerHTML = braille || '';
+                if (text.trim() && braille && text !== lastSaved) {
+                    lastSaved = text;
+                    addHistory(text, braille);
+                }
+            }
+
+            sendBtn.addEventListener('click', () => {
+                if (inputText.value.trim() === '') return;
+                if (!inputCard.classList.contains('expanded')) {
+                    inputCard.classList.add('expanded');
+                    updateBrandHeader();
+                }
+                updateBrailleAndSave();
+            });
+
+            inputText.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && inputText.value.trim() !== '') {
+                    e.preventDefault();
+                    if (!inputCard.classList.contains('expanded')) {
+                        inputCard.classList.add('expanded');
+                        updateBrandHeader();
+                    }
+                    updateBrailleAndSave();
+                }
+            });
+
+            inputText.addEventListener('input', () => {
+                if (inputCard.classList.contains('expanded')) {
+                    brailleResultDiv.innerHTML = textToBraille(inputText.value) || '';
+                }
+            });
+
+            copyBtn.addEventListener('click', () => {
+                const braille = brailleResultDiv.innerHTML;
+                if (braille && braille.trim()) {
+                    navigator.clipboard.writeText(braille).then(() => alert('已复制')).catch(() => alert('复制失败'));
+                } else {
+                    alert('没有盲文可复制');
+                }
+            });
+
+            resetBtn.addEventListener('click', () => {
+                inputCard.classList.remove('expanded');
+                inputText.value = '';
+                brailleResultDiv.innerHTML = '';
+                lastSaved = '';
+                updateBrandHeader();
+            });
+
+            renderHistory();
+        });
+    </script>
+</body>
+</html>
